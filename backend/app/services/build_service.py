@@ -131,6 +131,9 @@ class BuildService:
         self, build: Build, output: str, settings
     ) -> None:
         """Process swift build output and extract artifacts."""
+        # Ensure output is a string; default to empty if None
+        if output is None:
+            output = ""
         lines = output.split("\n")
 
         # Parse swift build output for artifacts and logs
