@@ -172,7 +172,8 @@ class BuildService:
             build.completed_at = datetime.now(timezone.utc)
         else:
             build.status = BuildStatus.FAILED
-            build.error_message = "Swift build failed"
+            if not build.error_message:
+                build.error_message = "Swift build failed"
             build.completed_at = datetime.now(timezone.utc)
 
     async def get_build(self, build_id: int) -> Optional[Build]:
