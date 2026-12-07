@@ -112,6 +112,9 @@ class BuildService:
                 timeout=300,
             )
             stdout, stderr = await process.communicate()
+            if process.returncode != 0:
+                build.error_message = f"Swift build failed with exit code {process.returncode}"
+                build.status = BuildStatus.FAILED
             output = stdout.decode("utf-8", errors="replace") + stderr.decode("utf-8", errors="replace")
         except asyncio.TimeoutError:
             build.error_message = "Build timed out after 300 seconds"
