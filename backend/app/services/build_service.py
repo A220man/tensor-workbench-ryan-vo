@@ -63,6 +63,7 @@ class BuildService:
 
         # Trigger swift build
         await self._run_swift_build(project, build, target, configuration, settings)
+        await self.session.flush()
 
         # Update build status based on result
         await self._update_build_result(build, settings)
