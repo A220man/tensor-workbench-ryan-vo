@@ -89,6 +89,17 @@ class BuildService:
         """Run swift build command."""
         project_path = Path(project.path)
 
+        # Validate project directory exists and contains Package.swift
+        if not project_path.is_dir():
+            raise ValueError(
+                f"Project path does not exist: {project_path}"
+            )
+        package_swift = project_path / "Package.swift"
+        if not package_swift.is_file():
+            raise ValueError(
+                f"Package.swift not found in project directory: {project_path}"
+            )
+
         cmd = ["swift", "build"]
 
         # Add target if not simulator

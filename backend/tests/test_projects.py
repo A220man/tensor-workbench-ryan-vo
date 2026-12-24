@@ -273,3 +273,79 @@ async def test_build_persists_log_path(client: AsyncClient, session: AsyncSessio
     reloaded = await service.get_build(build.id)
     assert reloaded is not None
     assert reloaded.log_path == fake_output
+
+
+
+@pytest.mark.asyncio
+
+@pytest.mark.asyncio
+async def test_build_validation_project_path_does_not_exist(client: AsyncClient, session: AsyncSession):
+    """Test that build validation fails when project path does not exist."""
+    from app.models.build import Build, BuildStatus, BuildTarget
+    from app.services.build_service import BuildService
+    from app.models.project import Project, ProjectStatus
+
+    # Test: Project path does not exist
+    project = Project(
+        name="TestApp",
+        path="/nonexistent/ProjectPath",
+        package_name="TestApp",
+        package_version="1.0.0",
+        swift_tools_version="5.9",
+        description="A test SwiftPM project",
+        targets=["TestApp"],
+        dependencies=["https://github.com/apple/swift-argument-parser"],
+        status=ProjectStatus.VALID,
+    )
+    session.add(project)
+    await session.commit()
+    await session.refresh(project)
+
+    service = BuildService(session)
+    try:
+        await service.trigger_build(project.id, target=BuildTarget.SIMULATOR, configuration="debug")
+        assert False, "Expected ValueError for nonexistent project path"
+    except ValueError as e:
+        assert "Project path does not exist" in str(e)
+
+
+@pytest.mark.asyncio
+async def test_build_validation_no_package_swift(client: AsyncClient, session: AsyncSession):
+    """Test that build validation fails when project has no Package.swift."""
+    from app.models.build import Build, BuildStatus, BuildTarget
+    from app.services.build_service import BuildService
+    from app.models.project import Project, ProjectStatus
+    import tempfile, os
+    import shutil
+
+    # Test: Project path exists but no Package.swift
+    # Use a persistent temp dir so it doesn't get cleaned up before trigger_build runs
+    # Use unique path prefix to avoid UNIQUE constraint violation
+    tmpdir = tempfile.mkdtemp(prefix="test_build_valid_")
+    try:
+        empty_dir = os.path.join(tmpdir, "empty_project")
+        os.makedirs(empty_dir)
+        project = Project(
+            name="TestApp",
+            path=empty_dir,
+            package_name="TestApp",
+            package_version="1.0.0",
+            swift_tools_version="5.9",
+            description="A test SwiftPM project",
+            targets=["TestApp"],
+            dependencies=["https://github.com/apple/swift-argument-parser"],
+            status=ProjectStatus.VALID,
+        )
+        session.add(project)
+        await session.commit()
+        await session.refresh(project)
+
+        service = BuildService(session)
+        try:
+            await service.trigger_build(project.id, target=BuildTarget.SIMULATOR, configuration="debug")
+            assert False, "Expected ValueError for project without Package.swift"
+        except ValueError as e:
+            assert "Package.swift not found" in str(e)
+            assert "Project path does not exist" not in str(e)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
