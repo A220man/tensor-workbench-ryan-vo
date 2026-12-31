@@ -123,6 +123,7 @@ class BuildService:
                 ),
                 timeout=300,
             )
+            output = ""
             stdout, stderr = await process.communicate()
             if process.returncode != 0:
                 build.error_message = f"Swift build failed with exit code {process.returncode}"
@@ -132,11 +133,13 @@ class BuildService:
             build.error_message = "Build timed out after 300 seconds"
             build.status = BuildStatus.FAILED
             build.completed_at = datetime.now(timezone.utc)
+            await self._process_build_output(build, build.error_message, settings)
             return
         except Exception as e:
             build.error_message = f"Failed to run swift build: {str(e)}"
             build.status = BuildStatus.FAILED
             build.completed_at = datetime.now(timezone.utc)
+            await self._process_build_output(build, build.error_message, settings)
             return
 
         # Process output and update build record
